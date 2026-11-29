@@ -7,6 +7,7 @@ import { Subscription } from 'rxjs';
 import { TopBarComponent } from '../../../shared/components/top-bar/top-bar.component';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
 import { FilterBarComponent, FiltroDropdown } from '../../../shared/components/filter-bar/filter-bar.component';
+import { Sidebar } from '../../../shared/components/sidebar/sidebar';
 
 export interface ItemTabelaResumo {
   id: string;
@@ -50,12 +51,14 @@ export interface MotivosAusencia {
     FormsModule,
     TopBarComponent,
     StatusBadgeComponent,
-    FilterBarComponent
+    FilterBarComponent,
+    Sidebar
   ],
   templateUrl: './dashboardS.html',
   styleUrl: './dashboardS.css'
 })
 export class Dashboards implements OnInit, OnDestroy {
+  sidebarAberta = false;
   notificacoes: Notificacao[] = [];
   private notificacoesSubscription!: Subscription;
 

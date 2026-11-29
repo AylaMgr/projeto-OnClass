@@ -7,6 +7,7 @@ import { NotificacoesService } from '../../notificacoes/services/notificacoes.se
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
 import { TopBarComponent } from '../../../shared/components/top-bar/top-bar.component';
 import { FiltroDropdown, FilterBarComponent } from '../../../shared/components/filter-bar/filter-bar.component';
+import { Sidebar } from '../../../shared/components/sidebar/sidebar';
 
 export interface SolicitacaoAluno {
   id: string | number;
@@ -35,12 +36,14 @@ export interface SolicitacaoAluno {
     RouterModule,
     StatusBadgeComponent,
     TopBarComponent,
-    FilterBarComponent
+    FilterBarComponent,
+    Sidebar
   ],
   templateUrl: './analisesManuais.html',
   styleUrl: './analisesManuais.css'
 })
 export class AnalisesManuais implements OnInit, OnDestroy {
+  sidebarAberta = false;
   termoMatricula: string = '';
   turnoSelecionado: string = '';
   ordemSelecionada: string = '';

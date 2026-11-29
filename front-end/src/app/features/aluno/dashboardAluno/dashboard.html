@@ -2,10 +2,18 @@
 <app-top-bar
   titulo="Olá, Aluno"
   subtitulo="Portal do Aluno"
+  [mostrarMenu]="true"
+  (menuClick)="sidebarAberta = true"
   placeholder="Pesquisar por Motivo..."
   [(termoPesquisa)]="termoPesquisa"
   (voltarClick)="voltar()">
 </app-top-bar>
+
+<app-sidebar
+  [aberta]="sidebarAberta"
+  perfil="ALUNO"
+  (fechar)="sidebarAberta = false">
+</app-sidebar>
 
   <div class="dashboard-container">
     <!-- COLUNA DA ESQUERDA (Principal) -->

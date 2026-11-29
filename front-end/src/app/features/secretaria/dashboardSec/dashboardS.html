@@ -3,10 +3,18 @@
    <app-top-bar
   titulo="Olá, Gestor"
   subtitulo="Portal da Secretaria"
+  [mostrarMenu]="true"
+  (menuClick)="sidebarAberta = true"
   placeholder="Pesquisar por Nome Completo ou Nº de Matrícula"
   [(termoPesquisa)]="termoPesquisa"
   (voltarClick)="voltar()">
 </app-top-bar>
+
+<app-sidebar
+  [aberta]="sidebarAberta"
+  perfil="SECRETARIA"
+  (fechar)="sidebarAberta = false">
+</app-sidebar>
 
   <!-- Conteúdo do Dashboard -->
   <main class="dashboard-container">

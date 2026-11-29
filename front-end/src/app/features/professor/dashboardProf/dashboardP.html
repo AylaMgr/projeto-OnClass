@@ -3,10 +3,18 @@
  <app-top-bar
   titulo="Olá, Professor"
   subtitulo="Portal dos Docentes"
+  [mostrarMenu]="true"
+  (menuClick)=" sidebarAberta = true"
   placeholder="Pesquisar por Nome Completo ou Nº de Matrícula"
   [(termoPesquisa)]="termoMatricula"
   (voltarClick)="voltarLogin()">
 </app-top-bar>
+
+<app-sidebar
+  [aberta]="sidebarAberta"
+  perfil="PROFESSOR"
+  (fechar)="sidebarAberta = false">
+</app-sidebar>
   
   <!-- Conteúdo Principal -->
   <main class="main-content">

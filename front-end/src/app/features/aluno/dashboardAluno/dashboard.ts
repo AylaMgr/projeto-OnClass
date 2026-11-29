@@ -11,6 +11,7 @@ import { FilterBarComponent, FiltroDropdown } from '../../../shared/components/f
 import { AuthService } from '../../../core/services/auth.service';
 import { AnaliseSolicitacaoCard } from '../../../shared/components/analise-solicitacao-card/analise-solicitacao-card';
 import { MapearParaCardsAnalise } from '../../../shared/components/analise-solicitacao.mapper';
+import { Sidebar } from '../../../shared/components/sidebar/sidebar';
 
 @Component({
   selector: 'app-dashboard',
@@ -23,11 +24,13 @@ import { MapearParaCardsAnalise } from '../../../shared/components/analise-solic
     StatusBadgeComponent,
     FilterBarComponent,
     AnaliseSolicitacaoCard,
+    Sidebar
   ],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css'
 })
 export class Dashboard implements OnInit {
+  sidebarAberta = false;
   termoPesquisa: string = '';
   mostrarFormulario: boolean = false;
   notificacoes: Notificacao[] = [];

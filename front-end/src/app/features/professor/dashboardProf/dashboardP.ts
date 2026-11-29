@@ -6,6 +6,7 @@ import { NotificacoesService } from '../../notificacoes/services/notificacoes.se
 import { TopBarComponent } from '../../../shared/components/top-bar/top-bar.component';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
 import { FilterBarComponent, FiltroDropdown } from '../../../shared/components/filter-bar/filter-bar.component';
+import { Sidebar } from '../../../shared/components/sidebar/sidebar';
 
 export interface SolicitacaoAluno {
   id: string;
@@ -27,12 +28,14 @@ export interface SolicitacaoAluno {
     FormsModule,
     TopBarComponent,
     StatusBadgeComponent,
-    FilterBarComponent
+    FilterBarComponent,
+    Sidebar
   ],
   templateUrl: './dashboardP.html',
   styleUrls: ['./dashboardP.css']
 })
 export class DashboardP implements OnInit {
+  sidebarAberta = false;
   termoMatricula: string = '';
   turnoSelecionado: string = '';
   ordemSelecionada: string = '';

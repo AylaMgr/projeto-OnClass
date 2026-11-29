@@ -296,6 +296,6 @@ export class SolicitacoesSec implements OnInit {
   }
 
   voltarDashboard(): void {
-    this.router.navigate(['/secretaria/dashboard']);
+    this.router.navigate(['/secretaria/analises-manuais']);
   }
 }
