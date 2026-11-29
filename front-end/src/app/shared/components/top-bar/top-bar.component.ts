@@ -10,7 +10,21 @@ import { FormsModule } from '@angular/forms';
     <header class="wl-top-bar">
       <!-- Lado Esquerdo: Voltar + Identificação -->
       <div class="wl-header-left">
-        @if (mostrarVoltar) {
+      @if (mostrarMenu) {
+          <!-- Botão do Painel Lateral (Sidebar) -->
+          <button
+            type="button"
+            class="wl-icon-btn"
+            title="Abrir menu"
+            (click)="menuClick.emit()">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+        } @else if (mostrarVoltar) {
+          <!-- Botão Voltar existente -->
           <button type="button" class="wl-icon-btn" (click)="voltarClick.emit()" [title]="backTitle">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <path d="M19 12H5M12 19l-7-7 7-7"/>
@@ -140,6 +154,8 @@ import { FormsModule } from '@angular/forms';
   `]
 })
 export class TopBarComponent {
+  @Input() mostrarMenu = false;
+  @Output() menuClick = new EventEmitter<void>();
   @Input() titulo = '';
   @Input() subtitulo = '';
   @Input() logoUrl?: string;

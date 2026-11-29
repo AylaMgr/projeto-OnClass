@@ -7,6 +7,7 @@ interface DiaCalendario {
   abonado: boolean;
   inicio: boolean;
   fim: boolean;
+  status: 'P' | 'F' | 'A' | '';
 }
 
 @Component({
@@ -40,6 +41,7 @@ interface DiaCalendario {
         <div
           *ngFor="let dia of diasMes"
           class="cal-cell"
+          [ngClass]="dia.status"
           [class.empty]="!dia.numero"
           [class.abonado]="dia.abonado"
           [class.inicio]="dia.inicio"
@@ -160,6 +162,11 @@ interface DiaCalendario {
       color: #ffffff;
       border-color: var(--primary-color, #2563eb);
     }
+
+    .cal-cell.P { background: #dcfce7; color: #15803d; font-weight: 700; border: 1px solid #86efac; }
+    .cal-cell.F { background: #fee2e2; color: #dc2626; font-weight: 700; border: 1px solid #fca5a5; }
+    .cal-cell.A { background: #dbeafe; color: #1e3a8a; font-weight: 700; border: 1px solid #93c5fd; }
+
     .cal-legenda {
       margin-top: 10px;
       font-size: 11px;
@@ -180,6 +187,7 @@ interface DiaCalendario {
 export class CalendarioAbonoComponent implements OnChanges {
   @Input() dataInicio?: string;
   @Input() dataFim?: string;
+  @Input() diasStatus?: Record<string, string>;
 
   anoAtual: number = new Date().getFullYear();
   mesAtual: number = new Date().getMonth(); // 0 a 11
@@ -251,7 +259,7 @@ export class CalendarioAbonoComponent implements OnChanges {
     const grade: DiaCalendario[] = [];
 
     for (let i = 0; i < primeiroDiaSemana; i++) {
-      grade.push({ numero: null, dataIso: '', abonado: false, inicio: false, fim: false });
+      grade.push({ numero: null, dataIso: '', abonado: false, inicio: false, fim: false, status: '' });
     }
 
     for (let dia = 1; dia <= ultimoDiaMes; dia++) {
@@ -268,7 +276,8 @@ export class CalendarioAbonoComponent implements OnChanges {
         dataIso: iso,
         abonado,
         inicio: iso === this.dataInicioNorm,
-        fim: iso === this.dataFimNorm
+        fim: iso === this.dataFimNorm,
+        status: (this.diasStatus?.[iso] as 'P' | 'F' | 'A' | '') || ''
       });
     }
 

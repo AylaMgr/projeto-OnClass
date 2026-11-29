@@ -1,0 +1,78 @@
+<!-- Fundo escurecido ao deslizar o menu -->
+<div class="sidebar-backdrop" *ngIf="aberta" (click)="onFechar()"></div>
+
+<!-- Painel Lateral Deslizante -->
+<aside class="sidebar-drawer" [class.open]="aberta">
+  <div class="sidebar-header">
+    <div class="brand">
+      <h3>OnClass</h3>
+      <small>Portal {{ perfil | titlecase }}</small>
+    </div>
+
+    <button type="button" class="btn-close-sidebar" (click)="onFechar()" title="Fechar menu">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+        <line x1="18" y1="6" x2="6" y2="18"></line>
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
+    </button>
+  </div>
+
+  <nav class="sidebar-nav">
+    <span class="nav-section-label">NAVEGAÇÃO</span>
+
+    <a
+      *ngFor="let item of menuFiltrado"
+      [routerLink]="item.rota"
+      routerLinkActive="active-option"
+      [routerLinkActiveOptions]="{ exact: true }"
+      (click)="onFechar()"
+      class="sidebar-item">
+      <span class="item-icon" [ngSwitch]="item.icone">
+        <!-- Ícone: Página Inicial -->
+        <svg *ngSwitchCase="'inicio'" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+          <polyline points="9 22 9 12 15 12 15 22"></polyline>
+        </svg>
+
+        <!-- Ícone: Análises -->
+        <svg *ngSwitchCase="'analises'" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+          <polyline points="14 2 14 8 20 8"></polyline>
+          <line x1="9" y1="15" x2="15" y2="15"></line>
+        </svg>
+
+        <!-- Ícone: Acompanhamento de Frequência -->
+        <svg *ngSwitchCase="'frequencia'" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+          <line x1="16" y1="2" x2="16" y2="6"></line>
+          <line x1="8" y1="2" x2="8" y2="6"></line>
+          <line x1="3" y1="10" x2="21" y2="10"></line>
+          <path d="M9 16l2 2 4-4"></path>
+        </svg>
+
+        <!-- Ícone: Relatório -->
+        <svg *ngSwitchCase="'relatorio'" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="20" x2="18" y2="10"></line>
+          <line x1="12" y1="20" x2="12" y2="4"></line>
+          <line x1="6" y1="20" x2="6" y2="14"></line>
+        </svg>
+      </span>
+
+      <span class="item-label">{{ item.label }}</span>
+      <span class="item-badge" *ngIf="item.badge">{{ item.badge }}</span>
+    </a>
+  </nav>
+
+  <div class="sidebar-footer">
+    <button type="button" class="btn-logout" (click)="sair()">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+        <polyline points="16 17 21 12 16 7"></polyline>
+        <line x1="21" y1="12" x2="9" y2="12"></line>
+      </svg>
+      <span>Sair</span>
+    </button>
+
+    <small class="footer-brand">Gestão Escolar • SENAI</small>
+  </div>
+</aside>
