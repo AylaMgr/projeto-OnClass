@@ -8,6 +8,7 @@ import { PrismaModule } from './common/prisma/prisma.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { IaModule } from './modules/ai/ai.module.js';
 import { AdminTiModule } from './modules/admin-ti/admin-ti.module.js';
+import { FrequenciaModule } from './modules/frequencia/frequencia.module.js';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { AdminTiModule } from './modules/admin-ti/admin-ti.module.js';
     NotificacoesModule,
     PrismaModule,
     AdminTiModule,
+    FrequenciaModule,
   ],
   controllers: [AppController],
   providers: [AppService],
