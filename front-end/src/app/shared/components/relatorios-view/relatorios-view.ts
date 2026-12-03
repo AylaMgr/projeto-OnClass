@@ -12,8 +12,8 @@ import { createIcons, ArrowLeft } from 'lucide';
   standalone: true,
   imports: [CommonModule, FormsModule, Sidebar, TopBarComponent, RelatorioBotComponent],
   template: `
-    <app-sidebar></app-sidebar>
-<app-top-bar></app-top-bar>
+    <app-top-bar [titulo]="tituloPortal" [subtitulo]="subtituloPortal" [mostrarMenu]="true" (menuClick)="sidebarAberta = true"></app-top-bar>
+    <app-sidebar [aberta]="sidebarAberta" [perfil]="perfil" (fechar)="sidebarAberta = false"></app-sidebar>
 
 <main class="page-wrap">
   <div class="top-nav-bar" *ngIf="veioDoAcompanhamento || relatorioAluno">
@@ -272,6 +272,7 @@ import { createIcons, ArrowLeft } from 'lucide';
 })
 export class RelatoriosViewComponent implements OnInit {
   @Input() perfil: 'SECRETARIA' | 'PROFESSOR' | 'ALUNO' = 'SECRETARIA';
+  sidebarAberta = false;
   paginaAtual = 1;
   itensPorPagina =10;
   carregando = false;
@@ -308,6 +309,10 @@ get nomeTurmaAtual(): string {
   const t = this.turmas.find((item) => String(item.id) === String(this.turmaSelecionada));
   return t ? (t.nome || t.titulo || `Turma ${t.id}`) : 'Todas as turmas';
 }
+
+get subtituloPortal(): string {
+    return this.perfil === 'SECRETARIA' ? 'Portal da Secretaria' : this.perfil === 'PROFESSOR' ? 'Portal dos Docentes' : 'Portal do Estudante';
+  }
 
 mudarPagina(delta: number): void {
   const nova = this.paginaAtual + delta;
