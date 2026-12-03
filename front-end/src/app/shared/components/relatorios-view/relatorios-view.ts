@@ -18,7 +18,7 @@ import { createIcons, ArrowLeft } from 'lucide';
 <main class="page-wrap">
   <div class="top-nav-bar" *ngIf="veioDoAcompanhamento || relatorioAluno">
     <button type="button" class="btn-voltar-chamada" (click)="voltar()">
-       //!modelo de botao
+       
        <svg xmlns="http://www.w3.org/2000/svg"
        width="22" height="22"
        viewBox="0 0 24 24"
@@ -192,7 +192,7 @@ import { createIcons, ArrowLeft } from 'lucide';
   styles: [`
     .page-wrap { margin-left: 240px; padding: 88px 32px 40px; min-height: 100vh; background: #f8fafc; }
     .top-nav-bar { margin-bottom: 16px; }
-    .btn-voltar-chamada { background: #1E40AF;
+    .btn-voltar-chamada { background: #3b82f6;
     color: white;
     display: flex;
     align-items: center;
@@ -227,7 +227,7 @@ import { createIcons, ArrowLeft } from 'lucide';
   align-items: center;
   justify-content: center;
   padding: 10px 24px;
-  background: #1E40AF;
+  background: #3b82f6;
   color: #fff;
   border: none;
   border-radius: 50px;
