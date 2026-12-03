@@ -32,14 +32,18 @@ interface MensagemBot {
   imports: [CommonModule, FormsModule],
   template: `
     <button type="button" class="bot-fab" (click)="aberto = !aberto" title="Assistente de Relatórios">
-      <span>🤖</span>
+      <span>
+        <img src="roboChat.png" alt="Robo Chat" width="24" height="24" />
+      </span>
       <span class="fab-label" *ngIf="!aberto">Assistente de Relatórios</span>
     </button>
 
     <div class="bot-window" *ngIf="aberto">
       <div class="bot-header">
         <div class="bot-title">
-          <span class="bot-avatar">🤖</span>
+          <span class="bot-avatar">
+            <img src="roboChat.png" alt="Robo Chat" width="24" height="24" />
+          </span>
           <div>
             <strong>Assistente OnClass</strong>
             <small>Filtro atual: {{ nomeTurma }} ({{ alunos.length }} alunos)</small>
