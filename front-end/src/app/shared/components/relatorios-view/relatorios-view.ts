@@ -190,7 +190,7 @@ import { createIcons, ArrowLeft } from 'lucide';
     </main>
   `,
   styles: [`
-    .page-wrap { margin-left: 240px; padding: 88px 32px 40px; min-height: 100vh; background: #f8fafc; }
+    .page-wrap { max-width: 1320px; margin: 0 auto; padding: 24px; }
     .top-nav-bar { margin-bottom: 16px; }
     .btn-voltar-chamada { background: #3b82f6;
     color: white;
