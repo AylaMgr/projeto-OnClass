@@ -6,7 +6,7 @@ import { Sidebar } from '../sidebar/sidebar';
 import { TopBarComponent } from '../top-bar/top-bar.component';
 import { FrequenciaService } from '../../../features/notificacoes/services/frequencia.service';
 import { RelatorioBotComponent } from '../relatorio-bot/relatorio-bot.component';
-
+import { createIcons, ArrowLeft } from 'lucide';
 @Component({
   selector: 'app-relatorios-view',
   standalone: true,
@@ -18,7 +18,19 @@ import { RelatorioBotComponent } from '../relatorio-bot/relatorio-bot.component'
 <main class="page-wrap">
   <div class="top-nav-bar" *ngIf="veioDoAcompanhamento || relatorioAluno">
     <button type="button" class="btn-voltar-chamada" (click)="voltar()">
-      {{ veioDoAcompanhamento ? '← Voltar à chamada' : '← Voltar aos relatórios' }}
+       //!modelo de botao
+       <svg xmlns="http://www.w3.org/2000/svg"
+       width="22" height="22"
+       viewBox="0 0 24 24"
+       fill="none"
+       stroke="currentColor"
+       stroke-width="2"
+       stroke-linecap="round"
+       stroke-linejoin="round">
+    <path d="M19 12H5"/>
+    <path d="M12 19l-7-7 7-7"/>
+  </svg>
+      {{ veioDoAcompanhamento ? '' : '' }}
     </button>
   </div>
 
@@ -180,7 +192,15 @@ import { RelatorioBotComponent } from '../relatorio-bot/relatorio-bot.component'
   styles: [`
     .page-wrap { margin-left: 240px; padding: 88px 32px 40px; min-height: 100vh; background: #f8fafc; }
     .top-nav-bar { margin-bottom: 16px; }
-    .btn-voltar-chamada { background: #fff; border: 1px solid #cbd5e1; color: #001e54; padding: 8px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+    .btn-voltar-chamada { background: #1E40AF;
+    color: white;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border: none;
+    border-radius: 10px;
+  cursor: pointer; }
     .btn-voltar-chamada:hover { background: #f1f5f9; }
     .loading-box { background: #fff; border-radius: 12px; padding: 32px; text-align: center; color: #64748b; }
     .relatorio-doc-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 24px; box-shadow: 0 2px 8px rgba(0, 30, 84, 0.04); }
@@ -202,7 +222,26 @@ import { RelatorioBotComponent } from '../relatorio-bot/relatorio-bot.component'
     .doc-table th { background: #001e54; color: #fff; text-align: left; padding: 11px 14px; }
     .doc-table td { padding: 11px 14px; border-bottom: 1px solid #f1f5f9; color: #334155; }
     .empty-td { text-align: center; color: #64748b; padding: 20px; }
-    .btn-link { background: none; border: none; color: #0066ff; font-weight: 600; cursor: pointer; text-decoration: underline; }
+    .btn-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 24px;
+  background: #1E40AF;
+  color: #fff;
+  border: none;
+  border-radius: 50px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-link:hover {
+  background: #1E3A8A;
+  transform: translateY(-1px);
+}
     .verde { color: #15803d; } .vermelho { color: #dc2626; } .azul { color: #1d4ed8; }
     @media (max-width: 900px) { .page-wrap { margin-left: 0; padding: 80px 16px 24px; } .doc-kpis { grid-template-columns: repeat(2, 1fr); } }
     .paginacao-bar {
@@ -367,4 +406,13 @@ mudarPagina(delta: number): void {
   imprimirPdf(): void {
     window.print();
   }
+
+  //! modelo de seta
+ ngAfterViewInit() {
+  if (typeof document !== 'undefined') {
+    createIcons({
+      icons: { ArrowLeft }
+    });
+  }
+}
 }
