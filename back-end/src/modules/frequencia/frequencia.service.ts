@@ -5,19 +5,53 @@ import { PrismaService } from '../../common/prisma/prisma.service.js';
 export class FrequenciaService {
   constructor(private prisma: PrismaService) {}
 
+  private isStatusAprovado(status?: string | null): boolean {
+    const st = (status || '').toUpperCase();
+    return st.includes('APROVAD');
+  }
+
+  private isStatusRecusado(status?: string | null): boolean {
+    const st = (status || '').toUpperCase();
+    return st.includes('REJEITAD') || st.includes('RECUSAD');
+  }
+
+  private isAvisoSistema(status?: string | null): boolean {
+    const st = (status || '').toUpperCase();
+    return st.startsWith('AVISO_');
+  }
+
+  private extrairIsoData(valor: string | Date): string {
+    if (typeof valor === 'string') {
+      const limpo = valor.trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(limpo)) return limpo.slice(0, 10);
+      if (/^\d{2}\/\d{2}\/\d{4}$/.test(limpo)) {
+        const [d, m, a] = limpo.split('/');
+        return `${a}-${m}-${d}`;
+      }
+    }
+    const dt = new Date(valor);
+    const ano = dt.getUTCFullYear();
+    const mes = String(dt.getUTCMonth() + 1).padStart(2, '0');
+    const dia = String(dt.getUTCDate()).padStart(2, '0');
+    return `${ano}-${mes}-${dia}`;
+  }
+
   // Helper: verifica se uma data (YYYY-MM-DD) está dentro do intervalo de um atestado ou notificação
-  private dataEstaNoIntervalo(dataIso: string, inicioStr: string | Date | null, dias = 1, fimDate?: Date | null): boolean {
+  private dataEstaNoIntervalo(
+    dataIso: string,
+    inicioStr: string | Date | null,
+    dias = 1,
+    fimDate?: Date | null,
+  ): boolean {
     if (!inicioStr) return false;
     const alvo = new Date(`${dataIso}T12:00:00Z`).getTime();
 
-    const inicioIso = typeof inicioStr === 'string'
-      ? inicioStr.slice(0, 10)
-      : new Date(inicioStr).toISOString().slice(0, 10);
+    const inicioIso = this.extrairIsoData(inicioStr);
     const inicio = new Date(`${inicioIso}T00:00:00Z`).getTime();
 
     let fim: number;
     if (fimDate) {
-      const fimIso = new Date(fimDate).toISOString().slice(0, 10);
+      const fimIso = this.extrairIsoData(fimDate);
       fim = new Date(`${fimIso}T23:59:59Z`).getTime();
     } else {
       const qtdDias = Math.max(1, Number(dias) || 1);
@@ -25,6 +59,58 @@ export class FrequenciaService {
     }
 
     return alvo >= inicio && alvo <= fim;
+  }
+
+  // Avalia o status consolidado de um dia letivo ('A' | 'R' | 'F' | 'P')
+  private calcularStatusDia(
+    dataIso: string,
+    atestadosAluno: Array<{ dataInicio: any; diasAfastado: number | null; status: string; criadoEm?: any }>,
+    notifAluno: Array<{ dataInicio: any; dataFim: any; status: string }>,
+  ): 'A' | 'R' | 'F' | 'P' {
+    const justificativasValidas = notifAluno.filter((n) => !this.isAvisoSistema(n.status));
+
+    // 1. Falta Abonada (Aprovada pelo OnClass / Secretaria / Professor)
+    const temAbono =
+      atestadosAluno.some(
+        (a) =>
+          this.isStatusAprovado(a.status) &&
+          this.dataEstaNoIntervalo(dataIso, a.dataInicio || a.criadoEm, a.diasAfastado || 1),
+      ) ||
+      justificativasValidas.some(
+        (n) => this.isStatusAprovado(n.status) && this.dataEstaNoIntervalo(dataIso, n.dataInicio, 1, n.dataFim),
+      );
+
+    if (temAbono) return 'A';
+
+    // 2. Justificativa Recusada (marca automaticamente o período como falta mantida após recusa)
+    const temRecusa =
+      atestadosAluno.some(
+        (a) => this.isStatusRecusado(a.status) && this.dataEstaNoIntervalo(dataIso, a.dataInicio, a.diasAfastado || 1),
+      ) ||
+      justificativasValidas.some(
+        (n) => this.isStatusRecusado(n.status) && this.dataEstaNoIntervalo(dataIso, n.dataInicio, 1, n.dataFim),
+      );
+
+    if (temRecusa) return 'R';
+
+    // 3. Falta registrada aguardando análise
+    const temFaltaPendente =
+      atestadosAluno.some(
+        (a) =>
+          !this.isStatusAprovado(a.status) &&
+          !this.isStatusRecusado(a.status) &&
+          this.dataEstaNoIntervalo(dataIso, a.dataInicio, a.diasAfastado || 1),
+      ) ||
+      justificativasValidas.some(
+        (n) =>
+          !this.isStatusAprovado(n.status) &&
+          !this.isStatusRecusado(n.status) &&
+          this.dataEstaNoIntervalo(dataIso, n.dataInicio, 1, n.dataFim),
+      );
+
+    if (temFaltaPendente) return 'F';
+
+    return 'P';
   }
 
   // 1. Lista turmas reais
@@ -40,53 +126,53 @@ export class FrequenciaService {
     });
 
     const unicas = Array.from(new Set(usuarios.flatMap((u) => u.turmas || []))).filter(Boolean);
-const lista = unicas.map((t) => ({ id: t, nome: t }));
-if (role === 'SECRETARIA') {
-  return [{ id: 'TODAS', nome: 'Todas as turmas' }, ...lista];
-}
-return lista;
+    const lista = unicas.map((t) => ({ id: t, nome: t }));
+    if (role === 'SECRETARIA') {
+      return [{ id: 'TODAS', nome: 'Todas as turmas' }, ...lista];
+    }
+    return lista;
   }
 
   // 2. Grade de chamada da turma (rápida e sem carregar arquivoBase64)
-  async buscarFrequenciaTurma(turmaNome: string, mes: string, busca = '') {
+  async buscarFrequenciaTurma(turmaName: string, mes: string, busca = '') {
     const [anoStr, mesStr] = mes.split('-');
     const ano = Number(anoStr) || 2026;
     const mesNum = Number(mesStr) || 11;
 
     const filtroTurma =
-  turmaNome && turmaNome !== 'TODAS' && !busca.trim()
-    ? { turmas: { has: turmaNome } }
-    : {};
+      turmaName && turmaName !== 'TODAS' && !busca.trim()
+        ? { turmas: { has: turmaName } }
+        : {};
 
-const alunos = await this.prisma.usuario.findMany({
-  where: {
-    role: 'ALUNO',
-    ...filtroTurma,
-    ...(busca.trim()
-      ? {
-          OR: [
-            { nome: { contains: busca.trim(), mode: 'insensitive' } },
-            { matricula: { contains: busca.trim(), mode: 'insensitive' } },
-          ],
-        }
-      : {}),
-  },
-  orderBy: { nome: 'asc' },
-});
+    const alunos = await this.prisma.usuario.findMany({
+      where: {
+        role: 'ALUNO',
+        ...filtroTurma,
+        ...(busca.trim()
+          ? {
+              OR: [
+                { nome: { contains: busca.trim(), mode: 'insensitive' } },
+                { matricula: { contains: busca.trim(), mode: 'insensitive' } },
+              ],
+            }
+          : {}),
+      },
+      orderBy: { nome: 'asc' },
+    });
 
     const professor = await this.prisma.usuario.findFirst({
-      where: { role: 'PROFESSOR', turmas: { has: turmaNome } },
+      where: { role: 'PROFESSOR', turmas: { has: turmaName } },
     });
 
     const diasLetivos = this.obterDiasUteisDoMes(ano, mesNum);
     const totalDias = diasLetivos.length;
     const alunoIds = alunos.map((a) => a.id);
 
-    // Busca em lote e SEM o campo pesado arquivoBase64
+    // No buscarFrequenciaTurma (linha ~125):
     const [todosAtestados, todasNotificacoes] = await Promise.all([
       this.prisma.atestado.findMany({
         where: { alunoId: { in: alunoIds } },
-        select: { alunoId: true, dataInicio: true, diasAfastado: true, status: true },
+        select: { alunoId: true, dataInicio: true, diasAfastado: true, status: true, criadoEm: true },
       }),
       this.prisma.notificacao.findMany({
         where: { alunoId: { in: alunoIds } },
@@ -104,36 +190,12 @@ const alunos = await this.prisma.usuario.findMany({
 
       const diasStatus = diasLetivos.map((diaStr) => {
         const dataDia = `${ano}-${String(mesNum).padStart(2, '0')}-${diaStr}`;
-
-        // Só conta como Abono (A) se o atestado ou justificativa estiver APROVADO
-        const temAbono =
-          atestadosAluno.some(
-            (a) => a.status === 'APROVADO' && this.dataEstaNoIntervalo(dataDia, a.dataInicio, a.diasAfastado || 1),
-          ) ||
-          notifAluno.some(
-            (n) => n.status?.toUpperCase() === 'APROVADO' && this.dataEstaNoIntervalo(dataDia, n.dataInicio, 1, n.dataFim),
-          );
-
-        if (temAbono) return 'A';
-
-        // Se teve ausência registada (pendente ou recusada), conta como Falta (F)
-        const temFalta =
-          atestadosAluno.some(
-            (a) => a.status !== 'APROVADO' && this.dataEstaNoIntervalo(dataDia, a.dataInicio, a.diasAfastado || 1),
-          ) ||
-          notifAluno.some(
-            (n) => n.status?.toUpperCase() !== 'APROVADO' && this.dataEstaNoIntervalo(dataDia, n.dataInicio, 1, n.dataFim),
-          );
-
-        if (temFalta) return 'F';
-
-        return 'P';
+        return this.calcularStatusDia(dataDia, atestadosAluno, notifAluno);
       });
 
       const p = diasStatus.filter((s) => s === 'P').length;
-      const f = diasStatus.filter((s) => s === 'F').length;
+      const f = diasStatus.filter((s) => s === 'F' || s === 'R').length;
       const a = diasStatus.filter((s) => s === 'A').length;
-      // Presença + Abono contam como frequência válida
       const frequencia = totalDias > 0 ? Math.round(((p + a) / totalDias) * 100) : 100;
 
       totalPresencas += p;
@@ -153,7 +215,8 @@ const alunos = await this.prisma.usuario.findMany({
     });
 
     const totalRegistros = alunosFormatados.length * totalDias;
-    const frequenciaGeral = totalRegistros > 0 ? Number((((totalPresencas + totalAbonos) / totalRegistros) * 100).toFixed(1)) : 100;
+    const frequenciaGeral =
+      totalRegistros > 0 ? Number((((totalPresencas + totalAbonos) / totalRegistros) * 100).toFixed(1)) : 100;
     const pctAbonos = totalRegistros > 0 ? Number(((totalAbonos / totalRegistros) * 100).toFixed(2)) : 0;
     const pctFaltas = totalRegistros > 0 ? Number(((totalFaltas / totalRegistros) * 100).toFixed(2)) : 0;
     const alunosEmRisco = alunosFormatados.filter((a) => a.frequencia < 70).length;
@@ -175,7 +238,7 @@ const alunos = await this.prisma.usuario.findMany({
     };
   }
 
-  // 3. Dossiê individual do aluno (rápido e filtrando corretamente APROVADO vs RECUSADO)
+  // 3. Dossiê individual do aluno (com status 'A' abonado, 'R' recusado, 'F' falta e 'P' presente)
   async buscarDossieAluno(alunoId: string, mes: string) {
     const aluno = await this.prisma.usuario.findUnique({ where: { id: alunoId } });
     if (!aluno) throw new NotFoundException('Aluno não encontrado');
@@ -189,7 +252,6 @@ const alunos = await this.prisma.usuario.findMany({
     const ano = Number(anoStr) || 2026;
     const mesNum = Number(mesStr) || 11;
 
-    // Select explícito para NUNCA puxar arquivoBase64 do MongoDB
     const [atestados, notificacoes] = await Promise.all([
       this.prisma.atestado.findMany({
         where: { alunoId },
@@ -208,6 +270,7 @@ const alunos = await this.prisma.usuario.findMany({
         select: {
           id: true,
           motivo: true,
+          descricao: true,
           dataInicio: true,
           dataFim: true,
           status: true,
@@ -219,7 +282,7 @@ const alunos = await this.prisma.usuario.findMany({
     ]);
 
     const totalDiasNoMes = new Date(ano, mesNum, 0).getDate();
-    const calendario = [];
+    const calendario: Array<{ numero: string; dataIso: string; sigla: string; status: string }> = [];
     let presencas = 0;
     let faltas = 0;
     let abonos = 0;
@@ -231,35 +294,24 @@ const alunos = await this.prisma.usuario.findMany({
       const dataIso = `${ano}-${String(mesNum).padStart(2, '0')}-${numStr}`;
 
       if (diaSemana === 0 || diaSemana === 6) {
-        calendario.push({ numero: numStr, sigla: '—', status: '' });
+        calendario.push({ numero: numStr, dataIso, sigla: '-', status: '' });
         continue;
       }
 
-      const temAbono =
-        atestados.some(
-          (a) => a.status === 'APROVADO' && this.dataEstaNoIntervalo(dataIso, a.dataInicio, a.diasAfastado || 1),
-        ) ||
-        notificacoes.some(
-          (n) => n.status?.toUpperCase() === 'APROVADO' && this.dataEstaNoIntervalo(dataIso, n.dataInicio, 1, n.dataFim),
-        );
+      const statusDia = this.calcularStatusDia(dataIso, atestados, notificacoes);
 
-      const temFalta =
-        atestados.some(
-          (a) => a.status !== 'APROVADO' && this.dataEstaNoIntervalo(dataIso, a.dataInicio, a.diasAfastado || 1),
-        ) ||
-        notificacoes.some(
-          (n) => n.status?.toUpperCase() !== 'APROVADO' && this.dataEstaNoIntervalo(dataIso, n.dataInicio, 1, n.dataFim),
-        );
-
-      if (temAbono) {
+      if (statusDia === 'A') {
         abonos++;
-        calendario.push({ numero: numStr, sigla: 'A', status: 'A' });
-      } else if (temFalta) {
+        calendario.push({ numero: numStr, dataIso, sigla: 'A', status: 'A' });
+      } else if (statusDia === 'R') {
         faltas++;
-        calendario.push({ numero: numStr, sigla: 'F', status: 'F' });
+        calendario.push({ numero: numStr, dataIso, sigla: 'R', status: 'R' });
+      } else if (statusDia === 'F') {
+        faltas++;
+        calendario.push({ numero: numStr, dataIso, sigla: 'F', status: 'F' });
       } else {
         presencas++;
-        calendario.push({ numero: numStr, sigla: 'P', status: 'P' });
+        calendario.push({ numero: numStr, dataIso, sigla: 'P', status: 'P' });
       }
     }
 
@@ -267,34 +319,36 @@ const alunos = await this.prisma.usuario.findMany({
     const frequencia = totalDiasLetivos > 0 ? Math.round(((presencas + abonos) / totalDiasLetivos) * 100) : 100;
 
     const justificativas = [
-  ...atestados.map((a) => {
-    const dt = new Date(a.criadoEm);
-    const dataFmt = a.dataInicio ? a.dataInicio.split('-').reverse().join('/') : dt.toLocaleDateString('pt-BR');
-    return {
-      administrador: a.status === 'APROVADO' ? 'IA OnClass' : 'Secretaria',
-      documento: `Atestado Médico (${a.diasAfastado || 1} dia(s))`,
-      data: dataFmt,
-      periodo: `${dataFmt} (${a.diasAfastado || 1} dia(s))`,
-      descricao: `Atestado médico enviado para ${aluno.nome}. Status: ${a.status}.`,
-      horario: dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
-      situacao: a.status,
-    };
-  }),
-  ...notificacoes.map((n) => {
-    const dt = new Date(n.dataEnvio);
-    const iniFmt = new Date(n.dataInicio).toLocaleDateString('pt-BR');
-    const fimFmt = new Date(n.dataFim).toLocaleDateString('pt-BR');
-    return {
-      administrador: n.administrador || 'Secretaria',
-      documento: n.motivo,
-      data: iniFmt,
-      periodo: `${iniFmt} até ${fimFmt}`,
-      descricao: n.motivo,
-      horario: dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
-      situacao: n.status,
-    };
-  }),
-];
+      ...atestados.map((a) => {
+        const dt = new Date(a.criadoEm);
+        const dataFmt = a.dataInicio ? a.dataInicio.split('-').reverse().join('/') : dt.toLocaleDateString('pt-BR');
+        return {
+          administrador: this.isStatusAprovado(a.status) ? 'IA OnClass' : 'Secretaria',
+          documento: `Atestado Médico (${a.diasAfastado || 1} dia(s))`,
+          data: dataFmt,
+          periodo: `${dataFmt} (${a.diasAfastado || 1} dia(s))`,
+          descricao: `Atestado médico enviado para ${aluno.nome}. Status: ${a.status}.`,
+          horario: dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+          situacao: a.status,
+        };
+      }),
+      ...notificacoes
+        .filter((n) => !this.isAvisoSistema(n.status))
+        .map((n) => {
+          const dt = new Date(n.dataEnvio);
+          const iniFmt = this.extrairIsoData(n.dataInicio).split('-').reverse().join('/');
+          const fimFmt = this.extrairIsoData(n.dataFim).split('-').reverse().join('/');
+          return {
+            administrador: n.administrador || 'Secretaria',
+            documento: n.motivo,
+            data: iniFmt,
+            periodo: `${iniFmt} até ${fimFmt}`,
+            descricao: n.descricao || n.motivo,
+            horario: dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+            situacao: n.status,
+          };
+        }),
+    ];
 
     return {
       nome: aluno.nome,
@@ -325,34 +379,10 @@ const alunos = await this.prisma.usuario.findMany({
   }
 
   async criarAvisoFrequencia(body: { alunoId?: string; turma?: string; titulo: string; mensagem: string; tipo: string }) {
-  if (body.alunoId) {
-    return this.prisma.notificacao.create({
-      data: {
-        alunoId: body.alunoId,
-        motivo: body.titulo,
-        descricao: body.mensagem,
-        dataInicio: new Date(),
-        dataFim: new Date(),
-        status: 'AVISO_SECRETARIA',
-        administrador: 'Secretaria',
-      },
-    });
-  }
-
-  // Envio coletivo para alunos faltosos da turma
-  const alunos = await this.prisma.usuario.findMany({
-    where: {
-      role: 'ALUNO',
-      ...(body.turma && body.turma !== 'TODAS' ? { turmas: { has: body.turma } } : {}),
-    },
-    select: { id: true },
-  });
-
-  return Promise.all(
-    alunos.map((al) =>
-      this.prisma.notificacao.create({
+    if (body.alunoId) {
+      return this.prisma.notificacao.create({
         data: {
-          alunoId: al.id,
+          alunoId: body.alunoId,
           motivo: body.titulo,
           descricao: body.mensagem,
           dataInicio: new Date(),
@@ -360,8 +390,31 @@ const alunos = await this.prisma.usuario.findMany({
           status: 'AVISO_SECRETARIA',
           administrador: 'Secretaria',
         },
-      }),
-    ),
-  );
-}
+      });
+    }
+
+    const alunos = await this.prisma.usuario.findMany({
+      where: {
+        role: 'ALUNO',
+        ...(body.turma && body.turma !== 'TODAS' ? { turmas: { has: body.turma } } : {}),
+      },
+      select: { id: true },
+    });
+
+    return Promise.all(
+      alunos.map((al) =>
+        this.prisma.notificacao.create({
+          data: {
+            alunoId: al.id,
+            motivo: body.titulo,
+            descricao: body.mensagem,
+            dataInicio: new Date(),
+            dataFim: new Date(),
+            status: 'AVISO_SECRETARIA',
+            administrador: 'Secretaria',
+          },
+        }),
+      ),
+    );
+  }
 }
