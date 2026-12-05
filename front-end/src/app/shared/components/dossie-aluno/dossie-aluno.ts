@@ -24,10 +24,11 @@ import { CalendarioAbonoComponent } from '../calendario-abono/calendario-abono.c
 
     <div class="dossie-grid">
       <app-calendario-abono
-        [dataInicio]="primeiroDiaMes"
-        [dataFim]="ultimoDiaMes"
-        [diasStatus]="mapaDiasStatus">
-      </app-calendario-abono>
+  [dataInicio]="primeiroDiaMes"
+  [dataFim]="ultimoDiaMes"
+  [diasStatus]="mapaDiasStatus"
+  (mesMudou)="mesAlterado.emit($event)">
+</app-calendario-abono>
 
       <div class="card-box">
         <h4>Acompanhamento preventivo</h4>
@@ -200,6 +201,7 @@ export class DossieAlunoComponent implements OnChanges {
   @Input() mesSelecionado = '2026-11';
   @Output() verRelatorio = new EventEmitter<void>();
   @Output() entrarContato = new EventEmitter<void>();
+  @Output() mesAlterado = new EventEmitter<string>();
 
   paginaAtual = 1;
   itensPorPagina = 5;
@@ -221,7 +223,7 @@ export class DossieAlunoComponent implements OnChanges {
     }
   ];
 
-  ngOnChanges(changes: SimpleChanges): void {
+ ngOnChanges(changes: SimpleChanges): void {
     if (changes['aluno'] || changes['mesSelecionado']) {
       this.paginaAtual = 1;
       this.montarMapaCalendario();
@@ -242,9 +244,13 @@ export class DossieAlunoComponent implements OnChanges {
   private montarMapaCalendario(): void {
     const mapa: Record<string, string> = {};
     for (const dia of this.aluno?.calendario || []) {
-      if (dia.status) mapa[`${this.mesSelecionado}-${dia.numero}`] = dia.status;
+      const numFormatado = String(dia.numero).padStart(2, '0');
+      const chave = dia.dataIso || `${this.mesSelecionado}-${numFormatado}`;
+      if (dia.status) {
+        mapa[chave] = dia.status;
+      }
     }
-    this.mapaDiasStatus = mapa;
+    this.mapaDiasStatus = { ...mapa };
   }
 
   onFiltroStatusChange(evento: { chave: string; valor: string }): void {

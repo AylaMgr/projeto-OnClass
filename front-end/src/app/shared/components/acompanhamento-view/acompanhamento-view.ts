@@ -117,7 +117,7 @@ import { FrequenciaService } from '../../../features/notificacoes/services/frequ
           </ng-template>
 
           <div class="table-foot" *ngIf="alunosFiltrados.length > 0">
-            <small>P Presença   A Abono / falta justificada   F Falta não justificada</small>
+            <small>P Presença · A Abono / falta justificada · F Falta · R Falta (justificativa recusada)</small>
             <a *ngIf="alunoSelecionado" (click)="abrirDossie(alunoSelecionado)">
               Selecione {{ alunoSelecionado.nome.split(' ')[0] }} para ver o dossiê →
             </a>
@@ -156,14 +156,15 @@ import { FrequenciaService } from '../../../features/notificacoes/services/frequ
     </ng-container>
   </ng-container>
 
-  <app-dossie-aluno
-    *ngIf="!carregando && (visao === 'dossie' || perfil === 'ALUNO') && dossieAtual"
-    [perfil]="perfil"
-    [aluno]="dossieAtual"
-    [mesSelecionado]="mesSelecionado"
-    (verRelatorio)="irParaRelatorioAluno()"
-    (entrarContato)="modalContato = true">
-  </app-dossie-aluno>
+ <app-dossie-aluno
+  *ngIf="!carregando && (visao === 'dossie' || perfil === 'ALUNO') && dossieAtual"
+  [perfil]="perfil"
+  [aluno]="dossieAtual"
+  [mesSelecionado]="mesSelecionado"
+  (mesAlterado)="mesSelecionado = $event; onMesChange()"
+  (verRelatorio)="irParaRelatorioAluno()"
+  (entrarContato)="modalContato = true">
+</app-dossie-aluno>
 </main>
 
     <app-action-modal
@@ -221,6 +222,7 @@ import { FrequenciaService } from '../../../features/notificacoes/services/frequ
     .tag-st.P { background: #ecfdf5; color: #15803d; }
     .tag-st.A { background: #eff6ff; color: #1d4ed8; }
     .tag-st.F { background: #fef2f2; color: #dc2626; }
+    .tag-st.R { background: #fee2e2; color: #991b1b; border: 1px solid #dc2626; }
     .table-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; color: #64748b; font-size: 0.8rem; }
     .table-foot a { color: #1d4ed8; font-weight: 600; cursor: pointer; }
     .sec-title { margin: 24px 0 12px; color: #001e54; font-size: 1.05rem; }

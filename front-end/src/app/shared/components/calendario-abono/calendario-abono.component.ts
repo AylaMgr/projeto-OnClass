@@ -1,5 +1,7 @@
-import { Component, Input, OnChanges } from '@angular/core';
+import { Component, Input, Output, EventEmitter, OnChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
+
+export type StatusDiaCalendario = 'P' | 'F' | 'A' | 'R' | '';
 
 interface DiaCalendario {
   numero: number | null;
@@ -7,7 +9,7 @@ interface DiaCalendario {
   abonado: boolean;
   inicio: boolean;
   fim: boolean;
-  status: 'P' | 'F' | 'A' | '';
+  status: StatusDiaCalendario;
 }
 
 @Component({
@@ -18,7 +20,7 @@ interface DiaCalendario {
     <div class="cal-card">
       <div class="cal-header">
         <div>
-          <span class="cal-badge">PERÍODO DE ABONO SOLICITADO</span>
+          <span class="cal-badge">HISTÓRICO DE FREQUÊNCIA E ABONOS</span>
           <h4>{{ tituloMesAno }}</h4>
         </div>
         <div class="cal-nav">
@@ -43,16 +45,36 @@ interface DiaCalendario {
           class="cal-cell"
           [ngClass]="dia.status"
           [class.empty]="!dia.numero"
-          [class.abonado]="dia.abonado"
+          [class.abonado]="dia.abonado && !dia.status"
           [class.inicio]="dia.inicio"
           [class.fim]="dia.fim"
+          [title]="obterTooltip(dia)"
         >
-          {{ dia.numero || '' }}
+          <span>{{ dia.numero || '' }}</span>
+
+          <!-- Selo no canto superior direito: Falta Abonada (Clipe Verde) -->
+          <span *ngIf="dia.status === 'A'" class="selo-canto selo-abono" aria-label="Falta abonada">
+            <svg viewBox="0 0 16 16" fill="none">
+              <path d="M11.5 4.5L6.2 9.8a1.5 1.5 0 01-2.1-2.1l5.6-5.6a2.8 2.8 0 014 4L8 11.8a4.1 4.1 0 01-5.8-5.8l5.3-5.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </span>
+
+          <!-- Selo no canto superior direito: Justificativa Recusada (Carimbo Vermelho) -->
+          <span *ngIf="dia.status === 'R'" class="selo-canto selo-recusa" aria-label="Justificativa recusada">
+            ✕
+          </span>
         </div>
       </div>
 
       <div class="cal-legenda">
-        <span class="dot-abono"></span> Dias com falta abonada / justificada
+        <div class="leg-item"><span class="dot dot-p"></span> Presença</div>
+        <div class="leg-item">
+          <span class="dot dot-a"><i class="mini-pin"></i></span> Falta abonada (justificada)
+        </div>
+        <div class="leg-item"><span class="dot dot-f"></span> Falta</div>
+        <div class="leg-item">
+          <span class="dot dot-r"><i class="mini-x">✕</i></span> Falta (justificativa recusada)
+        </div>
       </div>
     </div>
   `,
@@ -62,7 +84,6 @@ interface DiaCalendario {
       border: 1px solid #e2e8f0;
       border-radius: 12px;
       padding: 16px;
-      margin-top: 16px;
       box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
     }
     .cal-header {
@@ -136,10 +157,11 @@ interface DiaCalendario {
     .cal-grid {
       display: grid;
       grid-template-columns: repeat(7, 1fr);
-      gap: 4px;
+      gap: 5px;
     }
     .cal-cell {
-      height: 34px;
+      position: relative;
+      height: 36px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -147,6 +169,7 @@ interface DiaCalendario {
       border-radius: 8px;
       color: #334155;
       background: #f8fafc;
+      user-select: none;
     }
     .cal-cell.empty {
       background: transparent;
@@ -163,24 +186,116 @@ interface DiaCalendario {
       border-color: var(--primary-color, #2563eb);
     }
 
-    .cal-cell.P { background: #dcfce7; color: #15803d; font-weight: 700; border: 1px solid #86efac; }
-    .cal-cell.F { background: #fee2e2; color: #dc2626; font-weight: 700; border: 1px solid #fca5a5; }
-    .cal-cell.A { background: #dbeafe; color: #1e3a8a; font-weight: 700; border: 1px solid #93c5fd; }
+    /* Estados de Frequência */
+    .cal-cell.P {
+      background: #dcfce7;
+      color: #15803d;
+      font-weight: 700;
+      border: 1px solid #86efac;
+    }
+    /* Falta Abonada: fundo verde + borda tracejada + selo de clipe no canto */
+    .cal-cell.A {
+      background: #dcfce7;
+      color: #14532d;
+      font-weight: 800;
+      border: 1.5px dashed #16a34a;
+    }
+    /* Falta não justificada */
+    .cal-cell.F {
+      background: #fee2e2;
+      color: #dc2626;
+      font-weight: 700;
+      border: 1px solid #fca5a5;
+    }
+    /* Falta com justificativa recusada: fundo vermelho + selo de recusa no canto */
+    .cal-cell.R {
+      background: #fee2e2;
+      color: #991b1b;
+      font-weight: 800;
+      border: 1.5px solid #dc2626;
+    }
 
+    /* Carimbo / Clipe no canto superior direito */
+    .selo-canto {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+      z-index: 2;
+    }
+    .selo-abono {
+      background: #15803d;
+      color: #ffffff;
+      padding: 2px;
+    }
+    .selo-abono svg {
+      width: 11px;
+      height: 11px;
+    }
+    .selo-recusa {
+      background: #b91c1c;
+      color: #ffffff;
+      font-size: 9px;
+      font-weight: 900;
+      line-height: 1;
+    }
+
+    /* Legenda */
     .cal-legenda {
-      margin-top: 10px;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid #f1f5f9;
       font-size: 11px;
-      color: #64748b;
+      color: #475569;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .leg-item {
       display: flex;
       align-items: center;
       gap: 6px;
     }
-    .dot-abono {
-      width: 10px;
-      height: 10px;
-      border-radius: 3px;
-      background: var(--primary-color, #2563eb);
+    .dot {
+      position: relative;
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
       display: inline-block;
+    }
+    .dot-p { background: #dcfce7; border: 1px solid #86efac; }
+    .dot-a { background: #dcfce7; border: 1.5px dashed #16a34a; }
+    .dot-f { background: #fee2e2; border: 1px solid #fca5a5; }
+    .dot-r { background: #fee2e2; border: 1.5px solid #dc2626; }
+    .mini-pin {
+      position: absolute;
+      top: -3px;
+      right: -3px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #15803d;
+    }
+    .mini-x {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #b91c1c;
+      color: #fff;
+      font-size: 7px;
+      font-style: normal;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
   `]
 })
@@ -188,9 +303,10 @@ export class CalendarioAbonoComponent implements OnChanges {
   @Input() dataInicio?: string;
   @Input() dataFim?: string;
   @Input() diasStatus?: Record<string, string>;
+  @Output() mesMudou = new EventEmitter<string>();
 
   anoAtual: number = new Date().getFullYear();
-  mesAtual: number = new Date().getMonth(); // 0 a 11
+  mesAtual: number = new Date().getMonth();
   diasMes: DiaCalendario[] = [];
 
   dataInicioNorm: string = '';
@@ -239,6 +355,15 @@ export class CalendarioAbonoComponent implements OnChanges {
     return Math.round((fim - ini) / (1000 * 60 * 60 * 24)) + 1;
   }
 
+  obterTooltip(dia: DiaCalendario): string {
+    if (!dia.numero) return '';
+    if (dia.status === 'A') return `${this.formatarBr(dia.dataIso)}: Falta registrada e ABONADA pelo OnClass`;
+    if (dia.status === 'R') return `${this.formatarBr(dia.dataIso)}: Falta mantida — Justificativa RECUSADA`;
+    if (dia.status === 'F') return `${this.formatarBr(dia.dataIso)}: Falta não justificada`;
+    if (dia.status === 'P') return `${this.formatarBr(dia.dataIso)}: Presença confirmada`;
+    return this.formatarBr(dia.dataIso);
+  }
+
   mudarMes(delta: number): void {
     this.mesAtual += delta;
     if (this.mesAtual > 11) {
@@ -249,6 +374,8 @@ export class CalendarioAbonoComponent implements OnChanges {
       this.anoAtual--;
     }
     this.gerarGradeMes();
+    const mesIso = `${this.anoAtual}-${String(this.mesAtual + 1).padStart(2, '0')}`;
+    this.mesMudou.emit(mesIso);
   }
 
   private gerarGradeMes(): void {
@@ -264,6 +391,8 @@ export class CalendarioAbonoComponent implements OnChanges {
 
     for (let dia = 1; dia <= ultimoDiaMes; dia++) {
       const iso = `${this.anoAtual}-${pad(this.mesAtual + 1)}-${pad(dia)}`;
+      const statusMapa = (this.diasStatus?.[iso] as StatusDiaCalendario) || '';
+
       const abonado = !!(
         this.dataInicioNorm &&
         this.dataFimNorm &&
@@ -277,7 +406,7 @@ export class CalendarioAbonoComponent implements OnChanges {
         abonado,
         inicio: iso === this.dataInicioNorm,
         fim: iso === this.dataFimNorm,
-        status: (this.diasStatus?.[iso] as 'P' | 'F' | 'A' | '') || ''
+        status: statusMapa
       });
     }
 
