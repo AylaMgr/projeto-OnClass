@@ -1,5 +1,6 @@
-import { Component, Input, Output, EventEmitter, OnChanges, SimpleChanges } from '@angular/core';
+import { Component, Input, Output, EventEmitter, OnChanges, SimpleChanges, inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
 import { FilterBarComponent, FiltroDropdown } from '../filter-bar/filter-bar.component';
 import { StatusBadgeComponent } from '../status-badge/status-badge.component';
 import { CalendarioAbonoComponent } from '../calendario-abono/calendario-abono.component';
@@ -11,35 +12,35 @@ import { CalendarioAbonoComponent } from '../calendario-abono/calendario-abono.c
   template: `
     <div class="dossie-head">
       <div>
-        <h3>{{ aluno?.nome }}</h3>
-        <small>Matrícula {{ aluno?.matricula }} · {{ aluno?.turma }}<br>Professora responsável: {{ aluno?.professora }}</small>
+        <h3>{{ dadosExibidos?.nome }}</h3>
+        <small>Matrícula {{ dadosExibidos?.matricula }} · {{ dadosExibidos?.turma }}<br>Professora responsável: {{ dadosExibidos?.professora }}</small>
       </div>
       <div class="dossie-metrics">
-        <div><span>Frequência</span><strong [class.vermelho]="(aluno?.frequencia ?? 100) < 70">{{ aluno?.frequencia }}%</strong></div>
-        <div><span>Presenças</span><strong class="verde">{{ aluno?.presencas }} de {{ aluno?.totalDias }}</strong></div>
-        <div><span>Faltas</span><strong class="vermelho">{{ aluno?.faltas }} dias</strong></div>
-        <div><span>Abonos</span><strong class="azul">{{ aluno?.abonos }} dias</strong></div>
+        <div><span>Frequência</span><strong [class.vermelho]="(dadosExibidos?.frequencia ?? 100) < 70">{{ dadosExibidos?.frequencia }}%</strong></div>
+        <div><span>Presenças</span><strong class="verde">{{ dadosExibidos?.presencas }} de {{ dadosExibidos?.totalDias }}</strong></div>
+        <div><span>Faltas</span><strong class="vermelho">{{ dadosExibidos?.faltas }} dias</strong></div>
+        <div><span>Abonos</span><strong class="azul">{{ dadosExibidos?.abonos }} dias</strong></div>
       </div>
     </div>
 
     <div class="dossie-grid">
       <app-calendario-abono
-  [dataInicio]="primeiroDiaMes"
-  [dataFim]="ultimoDiaMes"
-  [diasStatus]="mapaDiasStatus"
-  (mesMudou)="mesAlterado.emit($event)">
-</app-calendario-abono>
+        [dataInicio]="primeiroDiaMes"
+        [dataFim]="ultimoDiaMes"
+        [diasStatus]="mapaDiasStatus"
+        (mesMudou)="onCalendarioMesMudou($event)">
+      </app-calendario-abono>
 
       <div class="card-box">
         <h4>Acompanhamento preventivo</h4>
-        <div class="alerta-destaque" [class.ok]="(aluno?.frequencia ?? 100) >= 70">
-          <strong>{{ (aluno?.frequencia ?? 100) < 70 ? 'Presença abaixo de 70%' : 'Frequência regular' }}</strong>
-          <p>{{ aluno?.alertaTexto }}</p>
+        <div class="alerta-destaque" [class.ok]="(dadosExibidos?.frequencia ?? 100) >= 70">
+          <strong>{{ (dadosExibidos?.frequencia ?? 100) < 70 ? 'Presença abaixo de 70%' : 'Frequência regular' }}</strong>
+          <p>{{ dadosExibidos?.alertaTexto }}</p>
         </div>
 
-        <div class="stat-row"><span>Presenças</span><strong class="verde">{{ aluno?.presencas }} dias · {{ aluno?.frequencia }}%</strong></div>
-        <div class="stat-row"><span>Faltas não justificadas</span><strong class="vermelho">{{ aluno?.faltas }} dias · {{ aluno?.pctFaltas }}%</strong></div>
-        <div class="stat-row"><span>Faltas justificadas / abonos</span><strong class="azul">{{ aluno?.abonos }} dias · {{ aluno?.pctAbonos }}%</strong></div>
+        <div class="stat-row"><span>Presenças</span><strong class="verde">{{ dadosExibidos?.presencas }} dias · {{ dadosExibidos?.frequencia }}%</strong></div>
+        <div class="stat-row"><span>Faltas não justificadas</span><strong class="vermelho">{{ dadosExibidos?.faltas }} dias · {{ dadosExibidos?.pctFaltas }}%</strong></div>
+        <div class="stat-row"><span>Faltas justificadas / abonos</span><strong class="azul">{{ dadosExibidos?.abonos }} dias · {{ dadosExibidos?.pctAbonos }}%</strong></div>
 
         <div class="dossie-actions" *ngIf="perfil !== 'ALUNO'">
           <button class="btn-outline" (click)="verRelatorio.emit()">Ver relatório do aluno</button>
@@ -73,7 +74,7 @@ import { CalendarioAbonoComponent } from '../calendario-abono/calendario-abono.c
               <td>{{ j.administrador || 'Secretaria' }}</td>
               <td>{{ j.documento }}</td>
               <td>{{ j.data }}</td>
-              <td>{{ j.horario || '—' }}</td>
+              <td>{{ j.horario || '-' }}</td>
               <td class="text-center">
                 <app-status-badge [status]="j.situacao"></app-status-badge>
               </td>
@@ -97,7 +98,7 @@ import { CalendarioAbonoComponent } from '../calendario-abono/calendario-abono.c
       <div class="modal-card" (click)="$event.stopPropagation()">
         <div class="modal-header">
           <h4>Detalhes do Acompanhamento</h4>
-          <button type="button" class="btn-close" (click)="fecharDetalhes()">✕</button>
+          <button type="button" class="btn-close" (click)="fecharDetalhes()">X</button>
         </div>
 
         <div class="modal-info-box">
@@ -174,16 +175,16 @@ import { CalendarioAbonoComponent } from '../calendario-abono/calendario-abono.c
     .stat-row { display: flex; justify-content: space-between; padding: 11px 0; border-bottom: 1px solid #f1f5f9; font-size: 0.88rem; }
     .dossie-actions { display: flex; gap: 10px; margin-top: 18px; }
     .btn-primary { flex: 1; background: #001e54; color: #fff; border: none; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; }
-    .btn-outline { flex: 1; background: #fff; border: 1px solid #cbd5e1; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+    .btn-outline { flex: 1; background: #fff; color: #001e54; border: 1px solid #cbd5e1; padding: 10px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; }
     .verde { color: #15803d; } .vermelho { color: #dc2626; } .azul { color: #1d4ed8; }
 
     /* Estilos do Modal */
     .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 16px; }
     .modal-card { background: #fff; border-radius: 14px; width: 100%; max-width: 480px; padding: 22px 24px; box-shadow: 0 20px 40px rgba(15, 23, 42, 0.2); }
     .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
-    .btn-close { background: none; border: none; font-size: 1.1rem; color: #64748b; cursor: pointer; }
+    .btn-close { background: none; border: none; font-size: 1.1rem; cursor: pointer; color: #64748b; }
     .modal-info-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; font-size: 0.85rem; color: #334155; }
-    .modal-info-box p { margin: 6px 0; word-break: break-word; }
+    .modal-info-box p { margin: 6px 0; }
     .timeline-title { margin: 18px 0 12px; font-size: 0.9rem; color: #0f172a; }
     .timeline-list { display: flex; flex-direction: column; gap: 14px; }
     .timeline-item { display: flex; gap: 12px; align-items: flex-start; }
@@ -196,13 +197,17 @@ import { CalendarioAbonoComponent } from '../calendario-abono/calendario-abono.c
   `]
 })
 export class DossieAlunoComponent implements OnChanges {
+  private http = inject(HttpClient);
+  private cdr = inject(ChangeDetectorRef);
+
   @Input() perfil: 'SECRETARIA' | 'PROFESSOR' | 'ALUNO' = 'SECRETARIA';
   @Input() aluno: any;
-  @Input() mesSelecionado = '2026-11';
+  @Input() mesSelecionado = '2026-12';
   @Output() verRelatorio = new EventEmitter<void>();
   @Output() entrarContato = new EventEmitter<void>();
   @Output() mesAlterado = new EventEmitter<string>();
 
+  dadosExibidos: any = null;
   paginaAtual = 1;
   itensPorPagina = 5;
   filtroStatus = '';
@@ -223,11 +228,37 @@ export class DossieAlunoComponent implements OnChanges {
     }
   ];
 
- ngOnChanges(changes: SimpleChanges): void {
-    if (changes['aluno'] || changes['mesSelecionado']) {
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['aluno'] && this.aluno) {
+      this.dadosExibidos = this.aluno;
       this.paginaAtual = 1;
       this.montarMapaCalendario();
+    } else if (changes['mesSelecionado']) {
+      this.montarMapaCalendario();
     }
+  }
+
+  onCalendarioMesMudou(novoMes: string): void {
+    this.mesSelecionado = novoMes;
+    this.mesAlterado.emit(novoMes);
+
+    const alunoId = this.dadosExibidos?.id || this.aluno?.id || localStorage.getItem('usuarioId');
+    if (!alunoId) return;
+
+    this.http
+      .get<any>(`http://localhost:3000/frequencia/aluno/${alunoId}`, { params: { mes: novoMes } })
+      .subscribe({
+        next: (res) => {
+          this.dadosExibidos = res;
+          this.paginaAtual = 1;
+          this.montarMapaCalendario();
+          this.cdr.detectChanges();
+        },
+        error: () => {
+          this.montarMapaCalendario();
+          this.cdr.detectChanges();
+        }
+      });
   }
 
   abrirDetalhes(item: any): void { this.itemSelecionado = item; }
@@ -243,7 +274,7 @@ export class DossieAlunoComponent implements OnChanges {
 
   private montarMapaCalendario(): void {
     const mapa: Record<string, string> = {};
-    for (const dia of this.aluno?.calendario || []) {
+    for (const dia of this.dadosExibidos?.calendario || []) {
       const numFormatado = String(dia.numero).padStart(2, '0');
       const chave = dia.dataIso || `${this.mesSelecionado}-${numFormatado}`;
       if (dia.status) {
@@ -259,7 +290,7 @@ export class DossieAlunoComponent implements OnChanges {
   }
 
   get justificativasFiltradas(): any[] {
-    const lista = this.aluno?.justificativas || [];
+    const lista = this.dadosExibidos?.justificativas || [];
     if (!this.filtroStatus) return lista;
     return lista.filter((j: any) => {
       const st = (j.situacao || '').toUpperCase();
