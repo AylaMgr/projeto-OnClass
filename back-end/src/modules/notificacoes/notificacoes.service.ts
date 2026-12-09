@@ -11,8 +11,21 @@ export class NotificacoesService {
     private readonly iaService: IaService,
   ) {}
 
-  private parseDate(valor: any): Date {
+ private parseDate(valor: any): Date {
     if (!valor) return new Date();
+
+    if (typeof valor === 'string') {
+      const limpo = valor.trim();
+      const matchIso = limpo.match(/^(\d{4}-\d{2}-\d{2})/);
+      if (matchIso) {
+        return new Date(`${matchIso[1]}T12:00:00.000Z`);
+      }
+      const matchBr = limpo.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+      if (matchBr) {
+        const [, d, m, a] = matchBr;
+        return new Date(`${a}-${m}-${d}T12:00:00.000Z`);
+      }
+    }
 
     const num = Number(valor);
     if (!isNaN(num) && num > 0) {
@@ -279,6 +292,11 @@ export class NotificacoesService {
       turma: turmaReal,
       alunoTurma: turmaReal,
       pastaAluno,
+      medico: atestado?.medico || null,
+      crm: atestado?.crm || null,
+      cid: atestado?.cid || null,
+      analiseGemini: atestado?.analiseGemini || null,
+      atestadoStatus: atestado?.status || null,
       arquivoBase64: atestado?.arquivoBase64 || null,
       arquivoNome: atestado?.arquivoNome || null,
       arquivoTipo: atestado?.arquivoTipo || null,
