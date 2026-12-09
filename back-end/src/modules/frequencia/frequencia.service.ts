@@ -12,7 +12,13 @@ export class FrequenciaService {
 
   private isStatusRecusado(status?: string | null): boolean {
     const st = (status || '').toUpperCase();
-    return st.includes('REJEITAD') || st.includes('RECUSAD');
+    return (
+      st.includes('REJEITAD') ||
+      st.includes('RECUSAD') ||
+      st.includes('NEGAD') ||
+      st.includes('INDEFERID') ||
+      st.includes('REPROVAD')
+    );
   }
 
   private isAvisoSistema(status?: string | null): boolean {
@@ -20,45 +26,58 @@ export class FrequenciaService {
     return st.startsWith('AVISO_');
   }
 
-  private extrairIsoData(valor: string | Date): string {
+private extrairIsoData(valor: string | Date | null | undefined): string {
+    if (!valor) return '';
+
+    // 1. Se vier como string ("2026-12-01", "2026-12-01T00:00:00.000Z" ou "01/12/2026")
     if (typeof valor === 'string') {
       const limpo = valor.trim();
-      if (/^\d{4}-\d{2}-\d{2}/.test(limpo)) return limpo.slice(0, 10);
-      if (/^\d{2}\/\d{2}\/\d{4}$/.test(limpo)) {
-        const [d, m, a] = limpo.split('/');
+      const matchIso = limpo.match(/^(\d{4}-\d{2}-\d{2})/);
+      if (matchIso) return matchIso[1];
+
+      const matchBr = limpo.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+      if (matchBr) {
+        const [, d, m, a] = matchBr;
         return `${a}-${m}-${d}`;
       }
     }
+
+    // 2. Se vier como objeto Date do Prisma/MongoDB (salvo em UTC 00:00:00Z),
+    // extrai ano, mês e dia diretamente em UTC sem subtrair 3 horas do fuso local
     const dt = new Date(valor);
+    if (Number.isNaN(dt.getTime())) return '';
+
     const ano = dt.getUTCFullYear();
     const mes = String(dt.getUTCMonth() + 1).padStart(2, '0');
     const dia = String(dt.getUTCDate()).padStart(2, '0');
     return `${ano}-${mes}-${dia}`;
   }
 
-  // Helper: verifica se uma data (YYYY-MM-DD) está dentro do intervalo de um atestado ou notificação
+  // Helper: verifica se dataIso (YYYY-MM-DD) está entre dataInicio e dataFim (inclusive)
   private dataEstaNoIntervalo(
     dataIso: string,
-    inicioStr: string | Date | null,
+    inicioStr: string | Date | null | undefined,
     dias = 1,
-    fimDate?: Date | null,
+    fimDate?: string | Date | null,
   ): boolean {
-    if (!inicioStr) return false;
-    const alvo = new Date(`${dataIso}T12:00:00Z`).getTime();
-
     const inicioIso = this.extrairIsoData(inicioStr);
-    const inicio = new Date(`${inicioIso}T00:00:00Z`).getTime();
+    if (!inicioIso || !dataIso) return false;
 
-    let fim: number;
-    if (fimDate) {
-      const fimIso = this.extrairIsoData(fimDate);
-      fim = new Date(`${fimIso}T23:59:59Z`).getTime();
-    } else {
+    let fimIso = this.extrairIsoData(fimDate);
+
+    // Se não houver dataFim explícita (ex: atestado médico com diasAfastado), soma (dias - 1) em UTC puro
+    if (!fimIso) {
       const qtdDias = Math.max(1, Number(dias) || 1);
-      fim = inicio + (qtdDias - 1) * 86400000 + 86399000;
+      const [a, m, d] = inicioIso.split('-').map(Number);
+      const dtFim = new Date(Date.UTC(a, m - 1, d + (qtdDias - 1)));
+      const anoF = dtFim.getUTCFullYear();
+      const mesF = String(dtFim.getUTCMonth() + 1).padStart(2, '0');
+      const diaF = String(dtFim.getUTCDate()).padStart(2, '0');
+      fimIso = `${anoF}-${mesF}-${diaF}`;
     }
 
-    return alvo >= inicio && alvo <= fim;
+    // Comparação direta de strings YYYY-MM-DD (imune a qualquer fuso horário ou horário de verão)
+    return dataIso >= inicioIso && dataIso <= fimIso;
   }
 
   // Avalia o status consolidado de um dia letivo ('A' | 'R' | 'F' | 'P')
@@ -269,6 +288,7 @@ export class FrequenciaService {
         where: { alunoId },
         select: {
           id: true,
+          atestadoId: true,
           motivo: true,
           descricao: true,
           dataInicio: true,
@@ -321,7 +341,8 @@ export class FrequenciaService {
     const justificativas = [
       ...atestados.map((a) => {
         const dt = new Date(a.criadoEm);
-        const dataFmt = a.dataInicio ? a.dataInicio.split('-').reverse().join('/') : dt.toLocaleDateString('pt-BR');
+        const isoAtestado = this.extrairIsoData(a.dataInicio || a.criadoEm);
+        const dataFmt = isoAtestado.split('-').reverse().join('/');
         return {
           administrador: this.isStatusAprovado(a.status) ? 'IA OnClass' : 'Secretaria',
           documento: `Atestado Médico (${a.diasAfastado || 1} dia(s))`,
@@ -333,11 +354,13 @@ export class FrequenciaService {
         };
       }),
       ...notificacoes
-        .filter((n) => !this.isAvisoSistema(n.status))
+        .filter((n) => !this.isAvisoSistema(n.status) && !n.atestadoId)
         .map((n) => {
           const dt = new Date(n.dataEnvio);
-          const iniFmt = this.extrairIsoData(n.dataInicio).split('-').reverse().join('/');
-          const fimFmt = this.extrairIsoData(n.dataFim).split('-').reverse().join('/');
+          const iniIso = this.extrairIsoData(n.dataInicio);
+          const fimIso = this.extrairIsoData(n.dataFim || n.dataInicio);
+          const iniFmt = iniIso.split('-').reverse().join('/');
+          const fimFmt = fimIso.split('-').reverse().join('/');
           return {
             administrador: n.administrador || 'Secretaria',
             documento: n.motivo,
@@ -351,6 +374,7 @@ export class FrequenciaService {
     ];
 
     return {
+      id: aluno.id,
       nome: aluno.nome,
       matricula: aluno.matricula || 'Não informada',
       turma: turmaPrincipal,
