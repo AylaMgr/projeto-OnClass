@@ -1,4 +1,4 @@
-import { Component, Input, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, Input, OnInit, ChangeDetectorRef, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -9,6 +9,7 @@ import { AlertCardComponent } from '../alert-card/alert-card';
 import { ActionModalComponent } from '../action-modal/action-modal';
 import { DossieAlunoComponent } from '../dossie-aluno/dossie-aluno';
 import { FrequenciaService } from '../../../features/notificacoes/services/frequencia.service';
+import { HttpClient } from '@angular/common/http';
 
 @Component({
   selector: 'app-acompanhamento-view',
@@ -27,30 +28,35 @@ import { FrequenciaService } from '../../../features/notificacoes/services/frequ
           <h2>{{ visao === 'turma' ? 'Acompanhamento de frequência' : 'Dossiê do aluno' }}</h2>
           <p>{{ perfil === 'ALUNO' ? 'Acompanhe sua presença mensal, justificativas e calendário.' : 'Consulte a chamada, acompanhe ausências e antecipe o cuidado com cada aluno.' }}</p>
         </div>
-        <button *ngIf="visao === 'dossie' && perfil !== 'ALUNO'" class="btn-outline" (click)="visao = 'turma'">← Voltar à turma</button>
-        <span *ngIf="visao === 'turma'" class="mes-pill">{{ mesLabel }}</span>
-      </div>
+        <button *ngIf="visao === 'dossie' && perfil !== 'ALUNO'" class="btn-outline" (click)="voltarParaTurma()">← Voltar à turma</button>
+      <span *ngIf="visao === 'turma'" class="mes-pill">{{ mesLabel }}</span>
+    </div>
 
-      <div class="filter-card" *ngIf="perfil !== 'ALUNO'">
-        <div class="field">
-          <label>{{ perfil === 'SECRETARIA' ? 'Aluno ou professor' : 'Buscar aluno da turma' }}</label>
-          <input type="text" [(ngModel)]="busca" [placeholder]="perfil === 'SECRETARIA' ? 'Buscar por aluno ou professor' : 'Nome do aluno'">
-        </div>
-        <div class="field">
-          <label>Turma</label>
-          <select [(ngModel)]="turmaSelecionada" (change)="filtrar()">
-            <option *ngFor="let t of turmasDisponiveis" [value]="t.id">{{ t.nome }}</option>
-          </select>
-        </div>
-        <div class="field">
-          <label>Mês</label>
-          <select [(ngModel)]="mesSelecionado" (change)="onMesChange()">
-            <option value="2026-11">Novembro de 2026</option>
-            <option value="2026-10">Outubro de 2026</option>
-          </select>
-        </div>
-        <button class="btn-primary" (click)="filtrar()">Buscar</button>
+    <div class="filter-card" *ngIf="perfil !== 'ALUNO'">
+      <div class="field">
+        <label>{{ perfil === 'SECRETARIA' ? 'Aluno ou professor' : 'Buscar aluno da turma' }}</label>
+        <input
+          type="text"
+          [(ngModel)]="busca"
+          (keyup.enter)="filtrar()"
+          [placeholder]="perfil === 'SECRETARIA' ? 'Buscar por aluno ou professor' : 'Nome do aluno'">
       </div>
+      <div class="field">
+        <label>Turma</label>
+        <select [(ngModel)]="turmaSelecionada" (change)="filtrar()">
+          <option *ngFor="let t of turmasDisponiveis" [value]="t.id">{{ t.nome }}</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Mês</label>
+        <select [(ngModel)]="mesSelecionado" (change)="onMesChange()">
+          <option value="2026-12">Dezembro de 2026</option>
+          <option value="2026-11">Novembro de 2026</option>
+          <option value="2026-10">Outubro de 2026</option>
+        </select>
+      </div>
+      <button type="button" class="btn-primary" (click)="filtrar()">Buscar</button>
+    </div>
 
       <p class="loading-msg" *ngIf="carregando">Carregando dados de frequência...</p>
 
@@ -119,7 +125,7 @@ import { FrequenciaService } from '../../../features/notificacoes/services/frequ
           <div class="table-foot" *ngIf="alunosFiltrados.length > 0">
             <small>P Presença · A Abono / falta justificada · F Falta · R Falta (justificativa recusada)</small>
             <a *ngIf="alunoSelecionado" (click)="abrirDossie(alunoSelecionado)">
-              Selecione {{ alunoSelecionado.nome.split(' ')[0] }} para ver o dossiê →
+              Selecione {{ alunoSelecionado }} para ver o dossiê →
             </a>
           </div>
         </div>
@@ -161,7 +167,7 @@ import { FrequenciaService } from '../../../features/notificacoes/services/frequ
   [perfil]="perfil"
   [aluno]="dossieAtual"
   [mesSelecionado]="mesSelecionado"
-  (mesAlterado)="mesSelecionado = $event; onMesChange()"
+  (mesAlterado)="onMesCalendarioChange($event)"
   (verRelatorio)="irParaRelatorioAluno()"
   (entrarContato)="modalContato = true">
 </app-dossie-aluno>
@@ -268,10 +274,11 @@ export class AcompanhamentoViewComponent implements OnInit {
   carregando = false;
   apenasEmRisco = false;
 
+
   busca = '';
   turmasDisponiveis: any[] = [];
   turmaSelecionada: any = null;
-  mesSelecionado = '2026-11';
+  mesSelecionado = '2026-12';
   professoraTurma = '';
   alunosEmRiscoCount = 0;
 
@@ -284,10 +291,11 @@ export class AcompanhamentoViewComponent implements OnInit {
   alunoSelecionado: any = null;
   dossieAtual: any = null;
 
-  constructor(
+constructor(
     private router: Router,
     private frequenciaService: FrequenciaService,
-    private cdr: ChangeDetectorRef
+    private http: HttpClient,
+    private cdr: ChangeDetectorRef,
   ) {}
 
   
@@ -316,6 +324,11 @@ export class AcompanhamentoViewComponent implements OnInit {
     }
   });
 }
+
+  onMesCalendarioChange(novoMes: string): void {
+    this.mesSelecionado = novoMes;
+    this.cdr.detectChanges();
+  }
 
   ngOnInit(): void {
     const usuarioLogado = this.obterUsuarioLogado();
@@ -372,7 +385,9 @@ export class AcompanhamentoViewComponent implements OnInit {
   }
 
   get mesLabel(): string {
-    return this.mesSelecionado === '2026-10' ? 'Outubro de 2026' : 'Novembro de 2026';
+    if (this.mesSelecionado === '2026-12') return 'Dezembro de 2026';
+    if (this.mesSelecionado === '2026-10') return 'Outubro de 2026';
+    return 'Novembro de 2026';
   }
 
   get nomeTurmaAtual(): string {
@@ -400,6 +415,12 @@ get alunosPaginados(): any[] {
   return this.alunosFiltrados.slice(inicio, inicio + this.itensPorPagina);
 }
 
+
+get nomeAlunoSelecionado(): string {
+    const encontrado = this.alunos.find((a) => String(a.id) === String(this.alunoSelecionado));
+    return encontrado?.nome ? encontrado.nome.split(' ')[0] : 'o aluno';
+  }
+
 mudarPagina(delta: number): void {
   const nova = this.paginaAtual + delta;
   if (nova >= 1 && nova <= this.totalPaginas) {
@@ -408,36 +429,53 @@ mudarPagina(delta: number): void {
 }
 
   onMesChange(): void {
-    if (this.visao === 'dossie' && this.alunoSelecionado?.id) {
-      this.carregarDossie(this.alunoSelecionado.id);
+    const alunoIdAtual = this.dossieAtual?.id || (typeof this.alunoSelecionado === 'string' ? this.alunoSelecionado : this.alunoSelecionado?.id);
+    if (this.visao === 'dossie' && alunoIdAtual) {
+      this.carregarDossie(alunoIdAtual);
     } else {
+      this.filtrar();
+    }
+  }
+
+  voltarParaTurma(): void {
+    this.visao = 'turma';
+    this.dossieAtual = null;
+    this.cdr.detectChanges();
+    if (this.alunos.length === 0) {
       this.filtrar();
     }
   }
 
   filtrar(): void {
     if (!this.turmaSelecionada) return;
+    this.visao = 'turma';
+    this.paginaAtual = 1;
     this.carregando = true;
+    this.cdr.detectChanges();
 
     this.frequenciaService.buscarFrequenciaTurma(this.turmaSelecionada, this.mesSelecionado, this.busca).subscribe({
       next: (res) => {
         this.diasLetivos = res.diasLetivos || [];
         this.alunos = res.alunos || [];
         this.professoraTurma = res.professora || 'Docente responsável';
-        this.alunoSelecionado = this.alunos[0] || null;
+        this.alunoSelecionado = this.alunos[0]?.id || null;
 
         const r = res.resumo || {};
         this.alunosEmRiscoCount = r.alunosEmRisco ?? 0;
 
         this.kpisTurma = [
-          { titulo: 'Frequência geral', valor: `${r.frequenciaGeral ?? 0}%`, subtitulo: `${r.presencas ?? 0} presenças em ${r.totalRegistros ?? 0} registros`, cor: 'azul' },
+          { titulo: 'Frequência geral', valor: `${r.frequenciaGeral ?? 0}%`, subtitulo: `${r.presences ?? 0} presenças em ${r.totalRegistros ?? 0} registros`, cor: 'azul' },
           { titulo: 'Faltas justificadas', valor: `${r.pctAbonos ?? 0}%`, subtitulo: `${r.abonos ?? 0} abonos aprovados no período`, cor: 'verde' },
           { titulo: 'Faltas não justificadas', valor: `${r.pctFaltas ?? 0}%`, subtitulo: `${r.faltas ?? 0} faltas sem justificativa`, cor: 'laranja' },
           { titulo: 'Alunos em risco', valor: `${this.alunosEmRiscoCount} alunos`, subtitulo: 'Presença mensal abaixo de 70%', cor: 'vermelho' },
         ];
         this.carregando = false;
+        this.cdr.detectChanges();
       },
-      error: () => (this.carregando = false)
+      error: () => {
+        this.carregando = false;
+        this.cdr.detectChanges();
+      }
     });
   }
 
@@ -447,28 +485,28 @@ mudarPagina(delta: number): void {
 }
 
 abrirDossie(alunoId?: string): void {
-  const id = alunoId || this.alunoSelecionado || this.alunosFiltrados[0]?.id;
-  if (!id) return;
-  this.alunoSelecionado = id;
-  this.visao = 'dossie';
-  this.carregarDossie(id);
-}
+    const id = alunoId || this.alunoSelecionado || this.alunosFiltrados[0]?.id;
+    if (!id) return;
+    this.alunoSelecionado = id;
+    this.visao = 'dossie';
+    this.carregarDossie(id);
+  }
 
-carregarDossie(alunoId: string): void {
-  this.carregando = true;
-  this.cdr.detectChanges();
-  this.frequenciaService.buscarDossieAluno(alunoId, this.mesSelecionado).subscribe({
-    next: (dados) => {
-      this.dossieAtual = dados;
-      this.carregando = false;
-      this.cdr.detectChanges();
-    },
-    error: () => {
-      this.carregando = false;
-      this.cdr.detectChanges();
-    }
-  });
-}
+  carregarDossie(alunoId: string): void {
+    this.carregando = true;
+    this.cdr.detectChanges();
+    this.frequenciaService.buscarDossieAluno(alunoId, this.mesSelecionado).subscribe({
+      next: (dados) => {
+        this.dossieAtual = dados;
+        this.carregando = false;
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        this.carregando = false;
+        this.cdr.detectChanges();
+      }
+    });
+  }
 
   irParaRelatorioAluno(): void {
   const base = this.perfil === 'SECRETARIA' ? '/secretaria' : '/professor';
