@@ -19,6 +19,14 @@ export class FrequenciaController {
     return this.frequenciaService.buscarFrequenciaTurma(decodeURIComponent(turmaId), mes, busca);
   }
 
+  @Get('analise-chatbot')
+  analisarChatbot(
+    @Query('mes') mes = '2026-11',
+    @Query('turmaId') turmaId = 'TODAS',
+  ) {
+    return this.frequenciaService.obterDadosChatbot(mes, decodeURIComponent(turmaId));
+  }
+
   @Get('aluno/:alunoId')
   buscarDossieAluno(@Param('alunoId') alunoId: string, @Query('mes') mes = '2026-11') {
     return this.frequenciaService.buscarDossieAluno(alunoId, mes);
