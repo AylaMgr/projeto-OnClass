@@ -225,6 +225,7 @@ private extrairIsoData(valor: string | Date | null | undefined): string {
         id: aluno.id,
         nome: aluno.nome,
         matricula: aluno.matricula || 'Sem matrícula',
+        turmas: aluno.turmas || [],
         frequencia,
         presencas: p,
         faltas: f,
@@ -440,5 +441,98 @@ private extrairIsoData(valor: string | Date | null | undefined): string {
         }),
       ),
     );
+  }
+  async obterDadosChatbot(mes: string, turmaId: string) {
+    const [anoStr, mesStr] = String(mes || '2026-11').split('-');
+    const ano = Number(anoStr) || 2026;
+    const mesNum = Number(mesStr) || 11;
+    const inicio = new Date(Date.UTC(ano, mesNum - 1, 1, 0, 0, 0, 0));
+    const fim = new Date(Date.UTC(ano, mesNum, 0, 23, 59, 59, 999));
+
+    const [alunos, atestados, notificacoes] = await Promise.all([
+      this.prisma.usuario.findMany({
+        where: { role: 'ALUNO' },
+        select: { id: true, nome: true, matricula: true, turmas: true },
+        orderBy: { nome: 'asc' },
+      }),
+      this.prisma.atestado.findMany({
+        where: {
+          criadoEm: { gte: inicio, lte: fim },
+        },
+        select: {
+          id: true,
+          alunoId: true,
+          medico: true,
+          crm: true,
+          cid: true,
+          diasAfastado: true,
+          status: true,
+          analiseGemini: true,
+          dataInicio: true,
+        },
+      }),
+      this.prisma.notificacao.findMany({
+        where: {
+          dataEnvio: { gte: inicio, lte: fim },
+        },
+        select: {
+          id: true,
+          alunoId: true,
+          atestadoId: true,
+          motivo: true,
+          descricao: true,
+          status: true,
+          dataInicio: true,
+          dataFim: true,
+        },
+      }),
+    ]);
+
+    const mapaAlunos = new Map(alunos.map((a) => [a.id, a]));
+
+    const ocorrencias = [
+      ...atestados.map((a) => {
+        const al = mapaAlunos.get(a.alunoId);
+        return {
+          alunoId: a.alunoId,
+          alunoNome: al?.nome || 'Aluno não identificado',
+          matricula: al?.matricula || 'N/I',
+          turma: al?.turmas?.[0] || 'Sem turma',
+          tipo: 'ATESTADO',
+          motivo: a.cid ? `Atestado Médico (CID: ${a.cid})` : 'Atestado Médico',
+          detalhe: a.analiseGemini || '',
+          status: a.status,
+          dias: a.diasAfastado || 1,
+        };
+      }),
+      ...notificacoes
+        .filter((n) => !this.isAvisoSistema(n.status) && !n.atestadoId)
+        .map((n) => {
+          const al = mapaAlunos.get(n.alunoId);
+          return {
+            alunoId: n.alunoId,
+            alunoNome: al?.nome || 'Aluno não identificado',
+            matricula: al?.matricula || 'N/I',
+            turma: al?.turmas?.[0] || 'Sem turma',
+            tipo: 'JUSTIFICATIVA',
+            motivo: n.motivo || 'Justificativa de ausência',
+            detalhe: n.descricao || '',
+            status: n.status,
+            dias: 1,
+          };
+        }),
+    ];
+
+    const ocorrenciasFiltradas =
+      turmaId && turmaId !== 'TODAS'
+        ? ocorrencias.filter((o) => o.turma === turmaId)
+        : ocorrencias;
+
+    return {
+      mes,
+      turmaId,
+      totalOcorrencias: ocorrenciasFiltradas.length,
+      ocorrencias: ocorrenciasFiltradas,
+    };
   }
 }
