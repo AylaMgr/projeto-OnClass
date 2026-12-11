@@ -449,4 +449,198 @@ export class NotificacoesService {
     datasAfastamento,
   };
 }
+
+private classificarCategoriaSinistro(motivo: string, descricao: string): { chave: string; rotulo: string } | null {
+    const texto = `${motivo || ''} ${descricao || ''}`
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+
+    if (texto.includes('onibus') || texto.includes('greve') || texto.includes('transporte') || texto.includes('paralisac')) {
+      return { chave: 'TRANSPORTE', rotulo: 'Paralisação / Problema no Transporte Coletivo' };
+    }
+    if (texto.includes('chuva') || texto.includes('alagamento') || texto.includes('temporal') || texto.includes('enchente')) {
+      return { chave: 'CLIMA_CHUVA', rotulo: 'Chuvas Intensas / Alagamentos na Cidade' };
+    }
+    if (texto.includes('gripe') || texto.includes('gripal') || texto.includes('virose') || texto.includes('dengue') || texto.includes('surto')) {
+      return { chave: 'SAUDE_COLETIVA', rotulo: 'Surto Viral / Sintomas Gripais na Comunidade' };
+    }
+    if (texto.includes('energia') || texto.includes('agua') || texto.includes('seguranca') || texto.includes('sinistro')) {
+      return { chave: 'INFRAESTRUTURA_CIDADE', rotulo: 'Ocorrência Urbana / Sinistro na Região' };
+    }
+    return null;
+  }
+
+  private async detectarPadroesSinistro(notificacoesRecentes: any[]) {
+    const grupos = new Map<string, {
+      chave: string;
+      rotulo: string;
+      dataIso: string;
+      alunosIds: Set<string>;
+      exemplosMotivos: string[];
+    }>();
+
+    for (const n of notificacoesRecentes) {
+      if ((n.status || '').toUpperCase().startsWith('AVISO_')) continue;
+      const cat = this.classificarCategoriaSinistro(n.motivo, n.descricao);
+      if (!cat) continue;
+
+      const dataBase = n.dataInicio ? new Date(n.dataInicio).toISOString().split('T')[0] : new Date().toISOString().split('T')[0];
+      const grupoKey = `${cat.chave}__${dataBase}`;
+
+      if (!grupos.has(grupoKey)) {
+        grupos.set(grupoKey, {
+          chave: cat.chave,
+          rotulo: cat.rotulo,
+          dataIso: dataBase,
+          alunosIds: new Set<string>(),
+          exemplosMotivos: [],
+        });
+      }
+
+      const grupo = grupos.get(grupoKey)!;
+      if (n.alunoId) grupo.alunosIds.add(n.alunoId);
+      if (n.motivo && grupo.exemplosMotivos.length < 3) {
+        grupo.exemplosMotivos.push(n.motivo);
+      }
+    }
+
+    const alertasSinistro: any[] = [];
+    for (const [grupoKey, g] of grupos.entries()) {
+      // Dispara alerta preventivo quando 2 ou mais alunos relatam o mesmo evento externo na mesma data
+      if (g.alunosIds.size >= 2) {
+        const dataBr = g.dataIso.split('-').reverse().join('/');
+        alertasSinistro.push({
+          id: `sinistro_${grupoKey}`,
+          tipo: 'SINISTRO_COLETIVO',
+          prioridade: 'ALTA',
+          categoria: g.chave,
+          dataEvento: g.dataIso,
+          quantidadeAlunos: g.alunosIds.size,
+          titulo: `⚠️ Alerta de Sinistro: ${g.rotulo}`,
+          mensagem: `${g.alunosIds.size} alunos justificaram ausência em ${dataBr} por este mesmo motivo. Deseja notificar os demais ausentes para justificarem?`,
+          dataHora: new Date().toISOString(),
+          rotaDestino: '/secretaria/acompanhamento',
+        });
+      }
+    }
+
+    return alertasSinistro;
+  }
+
+  async obterPainelSininho(usuarioId: string, role: string) {
+    const roleNorm = String(role || 'ALUNO').toUpperCase();
+
+    if (roleNorm === 'ALUNO') {
+      const lista = await this.prisma.notificacao.findMany({
+        where: { alunoId: usuarioId },
+        orderBy: { dataEnvio: 'desc' },
+        take: 25,
+      });
+
+      const itens = lista.map((n) => {
+        const st = (n.status || '').toUpperCase();
+        const ehAvisoColetivo = st === 'AVISO_SINISTRO';
+        const ehAvisoSecretaria = st === 'AVISO_SECRETARIA' || ehAvisoColetivo;
+        const ehAprovado = st.includes('APROVAD');
+        const ehRecusado = st.includes('RECUSAD') || st.includes('REJEITAD');
+
+        return {
+          id: n.id,
+          tipo: ehAvisoColetivo ? 'SINISTRO_COLETIVO' : ehAvisoSecretaria ? 'AVISO_SECRETARIA' : ehAprovado ? 'APROVADO' : ehRecusado ? 'RECUSADO' : 'PENDENTE',
+          prioridade: ehAvisoColetivo ? 'ALTA' : 'NORMAL',
+          titulo: ehAvisoSecretaria
+            ? n.motivo || 'Comunicado da Secretaria'
+            : ehAprovado
+              ? `✅ Justificativa Aprovada: ${n.motivo}`
+              : ehRecusado
+                ? `❌ Justificativa Recusada: ${n.motivo}`
+                : `⏳ Em Análise: ${n.motivo}`,
+          mensagem: n.descricao || 'Acompanhe o andamento pelo seu portal do aluno.',
+          dataHora: n.dataEnvio,
+          rotaDestino: '/aluno/historico',
+        };
+      });
+
+      return { role: roleNorm, total: itens.length, itens };
+    }
+
+    // SECRETARIA ou PROFESSOR
+    const usuarioLogado = usuarioId && /^[0-9a-fA-F]{24}$/.test(usuarioId)
+      ? await this.prisma.usuario.findUnique({ where: { id: usuarioId }, select: { turmas: true } })
+      : null;
+
+    const todasRecentes = await this.prisma.notificacao.findMany({
+      orderBy: { dataEnvio: 'desc' },
+      take: 60,
+    });
+
+    const enriquecidas = await this.enriquecerListaComAlunos(todasRecentes);
+
+    const filtradasPorPerfil =
+      roleNorm === 'PROFESSOR' && Array.isArray(usuarioLogado?.turmas) && usuarioLogado.turmas.length > 0
+        ? enriquecidas.filter((item) => usuarioLogado.turmas.includes(item.turma))
+        : enriquecidas;
+
+    const alertasSinistro = await this.detectarPadroesSinistro(filtradasPorPerfil);
+
+    const pendentes = filtradasPorPerfil
+      .filter((n) => {
+        const st = (n.status || '').toUpperCase();
+        return !st.startsWith('AVISO_') && (st === 'PENDENTE' || st.includes('ANALISE'));
+      })
+      .slice(0, 15)
+      .map((n) => ({
+        id: n.id,
+        tipo: n.atestadoId ? 'ATESTADO_PENDENTE' : 'JUSTIFICATIVA_PENDENTE',
+        prioridade: 'NORMAL',
+        titulo: `${n.atestadoId ? '🩺 Novo Atestado' : '📝 Nova Justificativa'} — ${n.alunoNome}`,
+        mensagem: `${n.motivo || 'Ausência'} (${n.turma}) • Aguardando validação.`,
+        dataHora: n.dataEnvio,
+        rotaDestino: roleNorm === 'SECRETARIA' ? `/secretaria/solicitacao/${n.id}` : `/professor/solicitacoes/${n.id}`,
+      }));
+
+    const itens = [...alertasSinistro, ...pendentes];
+    return { role: roleNorm, total: itens.length, itens };
+  }
+
+  async dispararAlertaSinistro(body: {
+    titulo: string;
+    mensagem: string;
+    categoria?: string;
+    dataEvento?: string;
+    turma?: string;
+  }) {
+    const alunos = await this.prisma.usuario.findMany({
+      where: {
+        role: 'ALUNO',
+        ...(body.turma && body.turma !== 'TODAS' ? { turmas: { has: body.turma } } : {}),
+      },
+      select: { id: true },
+    });
+
+    const dataRef = body.dataEvento ? this.parseDate(body.dataEvento) : new Date();
+
+    await Promise.all(
+      alunos.map((al) =>
+        this.prisma.notificacao.create({
+          data: {
+            alunoId: al.id,
+            motivo: body.titulo || '⚠️ Alerta Preventivo de Sinistro na Cidade',
+            descricao: body.mensagem,
+            dataInicio: dataRef,
+            dataFim: dataRef,
+            status: 'AVISO_SINISTRO',
+            administrador: 'Secretaria',
+          },
+        }),
+      ),
+    );
+
+    return {
+      sucesso: true,
+      totalNotificados: alunos.length,
+      mensagem: `Alerta preventivo enviado para ${alunos.length} aluno(s).`,
+    };
+  }
 }
