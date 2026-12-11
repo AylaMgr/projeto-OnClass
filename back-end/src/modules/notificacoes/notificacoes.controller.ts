@@ -93,6 +93,29 @@ export class NotificacoesController {
     return this.notificacoesService.listarPorAluno(alunoId);
   }
 
+  @Get('painel')
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'Listar alertas e notificações do sininho por perfil (Aluno, Professor ou Secretaria)' })
+  async obterPainelSininho(@Req() req: any) {
+    const usuarioId = req.user?.sub || req.user?.id;
+    const role = req.user?.role || 'ALUNO';
+    return this.notificacoesService.obterPainelSininho(usuarioId, role);
+  }
+
+  @Post('disparar-alerta-sinistro')
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'Disparar alerta coletivo de sinistro para os alunos da escola ou turma' })
+  async dispararAlertaSinistro(
+    @Body() body: { titulo: string; mensagem: string; categoria?: string; dataEvento?: string; turma?: string },
+    @Req() req: any,
+  ) {
+    const role = req.user?.role;
+    if (role !== 'SECRETARIA' && role !== 'PROFESSOR' && role !== 'ADMIN') {
+      throw new ForbiddenException('Apenas Secretaria ou Professor podem disparar alertas coletivos.');
+    }
+    return this.notificacoesService.dispararAlertaSinistro(body);
+  }
+
   @Get(':id')
   @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Buscar detalhes de uma notificação pelo ID (com anexo Base64)' })
